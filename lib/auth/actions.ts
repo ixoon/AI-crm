@@ -104,6 +104,7 @@ export async function signUpClient(
   const fullName = String(formData.get("fullName") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
+  const next = safeNextPath(String(formData.get("next") ?? ""), clientAccountPath);
 
   if (!fullName || !email || !password) {
     return { error: "All fields are required." };
@@ -133,7 +134,7 @@ export async function signUpClient(
     await ensureProfileForUser(data.user);
   }
 
-  redirect(`${clientLoginPath}?registered=1`);
+  redirect(`${clientLoginPath}?registered=1&next=${encodeURIComponent(next)}`);
 }
 
 export async function signUpCompany(

@@ -31,7 +31,11 @@ export default async function ClientLoginPage({ searchParams }: PageProps) {
         role="client"
         next={params.next}
         banner={banner}
-        registerHref={clientRegisterPath}
+        registerHref={
+          params.next
+            ? `${clientRegisterPath}?next=${encodeURIComponent(params.next)}`
+            : clientRegisterPath
+        }
       />
     </AuthShell>
   );

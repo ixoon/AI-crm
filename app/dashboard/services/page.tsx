@@ -1,23 +1,29 @@
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ServicesManager } from "@/components/dashboard/services-manager";
+import { companyProfileComplete } from "@/lib/company/onboarding";
+import { listActiveServices, requireCompanyForOwner } from "@/lib/company/queries";
 
-export default function ServicesPage() {
+type ServicesPageProps = {
+  searchParams: Promise<{ onboarding?: string }>;
+};
+
+export default async function ServicesPage({ searchParams }: ServicesPageProps) {
+  const { company } = await requireCompanyForOwner();
+  const services = await listActiveServices(company.id);
+  const params = await searchParams;
+  const onboarding =
+    params.onboarding === "1" ||
+    services.length === 0 ||
+    !companyProfileComplete(company);
+
   return (
     <>
       <DashboardHeader
         title="Services"
-        description="Configure offerings and industry presets for your business."
+        description="Offerings clients can choose when booking."
       />
       <div className="p-4 md:p-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Services</CardTitle>
-            <CardDescription>Name, duration, and optional pricing per service.</CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Coming soon: industry templates (dentist, mechanic, salon) and editable service list.
-          </CardContent>
-        </Card>
+        <ServicesManager services={services} onboarding={onboarding} />
       </div>
     </>
   );

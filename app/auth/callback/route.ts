@@ -28,6 +28,8 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   const next = safeNextPath(searchParams.get("next"), dashboardPath);
 
+  const clientNext = safeNextPath(searchParams.get("next"), clientAccountPath);
+
   if (!code) {
     return NextResponse.redirect(`${origin}${companyLoginPath}?error=missing_code`);
   }
@@ -108,7 +110,5 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}${dashboardPath}`);
   }
 
-  return NextResponse.redirect(
-    `${origin}${next === dashboardPath ? clientAccountPath : clientAccountPath}`,
-  );
+  return NextResponse.redirect(`${origin}${clientNext}`);
 }

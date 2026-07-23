@@ -6,6 +6,11 @@ import {
   companyLoginPath,
   dashboardPath,
 } from "@/lib/auth/constants";
+import {
+  getOnboardingStep,
+  isOnboardingPath,
+  onboardingPathForStep,
+} from "@/lib/company/onboarding";
 import { createServerClient } from "@supabase/ssr";
 
 import { getSupabaseAnonKey } from "@/lib/supabase/env";
@@ -57,6 +62,7 @@ export async function updateSession(request: NextRequest) {
       !pathname.startsWith("/register/company"));
 
   const isAccount = pathname === clientAccountPath;
+  const isBookPath = pathname.startsWith("/book/");
 
   if (isAccount && !user) {
     const url = request.nextUrl.clone();
@@ -99,6 +105,30 @@ export async function updateSession(request: NextRequest) {
       url.searchParams.set("error", "company_only");
       return NextResponse.redirect(url);
     }
+
+    if (!isOnboardingPath(pathname)) {
+      const { data: company } = await supabase
+        .from("companies")
+        .select("id, phone, address")
+        .eq("owner_id", user.id)
+        .maybeSingle();
+
+      if (company) {
+        const { count: serviceCount } = await supabase
+          .from("services")
+          .select("id", { count: "exact", head: true })
+          .eq("company_id", company.id)
+          .eq("is_active", true);
+
+        const step = getOnboardingStep(company, serviceCount ?? 0);
+        if (step) {
+          const url = request.nextUrl.clone();
+          url.pathname = onboardingPathForStep(step);
+          url.searchParams.set("onboarding", "1");
+          return NextResponse.redirect(url);
+        }
+      }
+    }
   }
 
   if (user && isCompanyAuth) {
@@ -115,7 +145,7 @@ export async function updateSession(request: NextRequest) {
     }
   }
 
-  if (user && isClientAuth && !pathname.startsWith("/register/company")) {
+  if (user && isClientAuth && !pathname.startsWith("/register/company") && !isBookPath) {
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")

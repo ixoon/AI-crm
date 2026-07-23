@@ -14,16 +14,24 @@ import { clientLoginPath } from "@/lib/auth/constants";
 
 const initialState: AuthActionState = {};
 
-export function RegisterClientForm() {
+type RegisterClientFormProps = {
+  next?: string;
+};
+
+export function RegisterClientForm({ next }: RegisterClientFormProps) {
   const [state, formAction, pending] = useActionState(signUpClient, initialState);
+  const loginHref = next
+    ? `${clientLoginPath}?next=${encodeURIComponent(next)}`
+    : clientLoginPath;
 
   return (
     <div className="space-y-6">
-      <OAuthButtons role="client" flow="register" />
+      <OAuthButtons role="client" flow="register" next={next} />
 
       <AuthDivider />
 
       <form action={formAction} className="space-y-5">
+        <input type="hidden" name="next" value={next ?? ""} />
         {state.error ? (
           <Alert variant="destructive">
             <AlertDescription>{state.error}</AlertDescription>
@@ -68,7 +76,7 @@ export function RegisterClientForm() {
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link
-          href={clientLoginPath}
+          href={loginHref}
           className="font-medium text-primary underline-offset-4 hover:underline"
         >
           Sign in
