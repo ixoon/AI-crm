@@ -1,0 +1,114 @@
+import { NextResponse } from "next/server";
+
+import {
+  AUTH_FLOW_COOKIE,
+  AUTH_INTENT_COOKIE,
+  clientAccountPath,
+  clientLoginPath,
+  companyLoginPath,
+  companyOAuthCompletePath,
+  companyRegisterPath,
+  dashboardPath,
+  type AuthFlow,
+  type UserRole,
+} from "@/lib/auth/constants";
+import { ensureProfileForUser } from "@/lib/auth/profile";
+import { createClient } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+
+function safeNextPath(next: string | null, fallback: string): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//")) {
+    return fallback;
+  }
+  return next;
+}
+
+export async function GET(request: Request) {
+  const { searchParams, origin } = new URL(request.url);
+  const code = searchParams.get("code");
+  const next = safeNextPath(searchParams.get("next"), dashboardPath);
+
+  if (!code) {
+    return NextResponse.redirect(`${origin}${companyLoginPath}?error=missing_code`);
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.exchangeCodeForSession(code);
+
+  if (error) {
+    return NextResponse.redirect(
+      `${origin}${clientLoginPath}?error=${encodeURIComponent(error.message)}`,
+    );
+  }
+
+  const cookieStore = await cookies();
+  const intent = cookieStore.get(AUTH_INTENT_COOKIE)?.value as UserRole | undefined;
+  const flow = cookieStore.get(AUTH_FLOW_COOKIE)?.value as AuthFlow | undefined;
+  cookieStore.delete(AUTH_INTENT_COOKIE);
+  cookieStore.delete(AUTH_FLOW_COOKIE);
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.redirect(`${origin}${clientLoginPath}?error=session_failed`);
+  }
+
+  let profile = await ensureProfileForUser(user);
+
+  if (!profile) {
+    await supabase.auth.signOut();
+    return NextResponse.redirect(
+      `${origin}${clientLoginPath}?error=profile_missing`,
+    );
+  }
+
+  const resolvedIntent = intent ?? (profile.role === "company_owner" ? "company_owner" : "client");
+
+  if (resolvedIntent === "company_owner") {
+    if (profile.role !== "company_owner") {
+      if (flow === "register") {
+        const { error: updateError } = await supabase
+          .from("profiles")
+          .update({ role: "company_owner" })
+          .eq("id", user.id);
+
+        if (updateError) {
+          await supabase.auth.signOut();
+          return NextResponse.redirect(
+            `${origin}${companyRegisterPath}?error=${encodeURIComponent(updateError.message)}`,
+          );
+        }
+        profile = { ...profile, role: "company_owner" };
+      } else {
+        await supabase.auth.signOut();
+        return NextResponse.redirect(
+          `${origin}${companyLoginPath}?error=no_company_account`,
+        );
+      }
+    }
+
+    const { data: company } = await supabase
+      .from("companies")
+      .select("id")
+      .eq("owner_id", user.id)
+      .maybeSingle();
+
+    if (!company) {
+      return NextResponse.redirect(`${origin}${companyOAuthCompletePath}`);
+    }
+
+    return NextResponse.redirect(
+      `${origin}${next.startsWith("/dashboard") ? next : dashboardPath}`,
+    );
+  }
+
+  if (profile.role === "company_owner") {
+    return NextResponse.redirect(`${origin}${dashboardPath}`);
+  }
+
+  return NextResponse.redirect(
+    `${origin}${next === dashboardPath ? clientAccountPath : clientAccountPath}`,
+  );
+}

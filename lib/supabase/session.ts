@@ -1,0 +1,133 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+import {
+  clientAccountPath,
+  clientLoginPath,
+  companyLoginPath,
+  dashboardPath,
+} from "@/lib/auth/constants";
+import { createServerClient } from "@supabase/ssr";
+
+import { getSupabaseAnonKey } from "@/lib/supabase/env";
+
+export async function updateSession(request: NextRequest) {
+  let supabaseResponse = NextResponse.next({
+    request,
+  });
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = getSupabaseAnonKey();
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return supabaseResponse;
+  }
+
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) => {
+          request.cookies.set(name, value);
+        });
+        supabaseResponse = NextResponse.next({
+          request,
+        });
+        cookiesToSet.forEach(({ name, value, options }) => {
+          supabaseResponse.cookies.set(name, value, options);
+        });
+      },
+    },
+  });
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const pathname = request.nextUrl.pathname;
+
+  const isDashboard = pathname === dashboardPath || pathname.startsWith(`${dashboardPath}/`);
+  const isCompanyAuth =
+    pathname === companyLoginPath || pathname.startsWith("/register/company");
+  const isClientAuth =
+    pathname === clientLoginPath ||
+    pathname === "/register" ||
+    (pathname.startsWith("/register/") &&
+      !pathname.startsWith("/register/company"));
+
+  const isAccount = pathname === clientAccountPath;
+
+  if (isAccount && !user) {
+    const url = request.nextUrl.clone();
+    url.pathname = clientLoginPath;
+    url.searchParams.set("next", pathname);
+    return NextResponse.redirect(url);
+  }
+
+  if (isAccount && user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profile?.role === "company_owner") {
+      const url = request.nextUrl.clone();
+      url.pathname = dashboardPath;
+      return NextResponse.redirect(url);
+    }
+  }
+
+  if (isDashboard) {
+    if (!user) {
+      const url = request.nextUrl.clone();
+      url.pathname = companyLoginPath;
+      url.searchParams.set("next", pathname);
+      return NextResponse.redirect(url);
+    }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profile?.role !== "company_owner") {
+      const url = request.nextUrl.clone();
+      url.pathname = companyLoginPath;
+      url.searchParams.set("error", "company_only");
+      return NextResponse.redirect(url);
+    }
+  }
+
+  if (user && isCompanyAuth) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profile?.role === "company_owner") {
+      const url = request.nextUrl.clone();
+      url.pathname = dashboardPath;
+      return NextResponse.redirect(url);
+    }
+  }
+
+  if (user && isClientAuth && !pathname.startsWith("/register/company")) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profile?.role === "client") {
+      const url = request.nextUrl.clone();
+      url.pathname = clientAccountPath;
+      return NextResponse.redirect(url);
+    }
+  }
+
+  return supabaseResponse;
+}
