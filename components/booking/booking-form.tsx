@@ -4,37 +4,38 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { authSelectClassName } from "@/components/auth/auth-shell";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { clientLoginPath, clientRegisterPath } from "@/lib/auth/constants";
 import { requestAppointment, type BookingActionState } from "@/lib/booking/actions";
 import type { BookingPageData } from "@/lib/booking/types";
 import { defaultBookingMinDatetime } from "@/lib/format/datetime";
-import { cn } from "@/lib/utils";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const initialState: BookingActionState = {};
 
 type BookingFormProps = {
   slug: string;
   booking: BookingPageData;
-  viewer: "guest" | "client" | "company_owner";
+  viewer: "client" | "company_owner" | "company_owner_other";
   requested?: boolean;
 };
 
 export function BookingForm({ slug, booking, viewer, requested }: BookingFormProps) {
   const boundAction = requestAppointment.bind(null, slug);
   const [state, formAction, pending] = useActionState(boundAction, initialState);
-  const loginNext = `/book/${slug}`;
 
   if (requested) {
     return (
       <Alert>
         <AlertDescription>
-          Your request was sent. {booking.company.name} will confirm or decline by email once
-          notifications are enabled — for now, check back on your account page.
+          Your request was sent. {booking.company.name} will confirm or decline by email.
+          You can also check status on your{" "}
+          <Link href="/account" className="font-medium text-primary underline-offset-4 hover:underline">
+            account page
+          </Link>
+          .
         </AlertDescription>
       </Alert>
     );
@@ -54,38 +55,25 @@ export function BookingForm({ slug, booking, viewer, requested }: BookingFormPro
     );
   }
 
+  if (viewer === "company_owner_other") {
+    return (
+      <Alert>
+        <AlertDescription>
+          You are signed in with a business account. Sign out and use a{" "}
+          <Link href="/register" className="font-medium text-primary underline-offset-4 hover:underline">
+            customer account
+          </Link>{" "}
+          to book with this business.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
   if (booking.services.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
         Online booking is not available yet — this business has not published any services.
       </p>
-    );
-  }
-
-  if (viewer === "guest") {
-    return (
-      <Card className="border-dashed">
-        <CardHeader>
-          <CardTitle className="text-base">Sign in to book</CardTitle>
-          <CardDescription>
-            Create a free customer account or sign in to request an appointment.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          <Link
-            href={`${clientLoginPath}?next=${encodeURIComponent(loginNext)}`}
-            className={cn(buttonVariants({ size: "lg" }))}
-          >
-            Customer login
-          </Link>
-          <Link
-            href={`${clientRegisterPath}?next=${encodeURIComponent(loginNext)}`}
-            className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
-          >
-            Create account
-          </Link>
-        </CardContent>
-      </Card>
     );
   }
 

@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { BookingForm } from "@/components/booking/booking-form";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { clientAccountPath, clientLoginPath, dashboardPath } from "@/lib/auth/constants";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { getBookingPageBySlug } from "@/lib/booking/queries";
+import { getCompanyForOwner } from "@/lib/company/queries";
 import { hasAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,7 +23,7 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
 
   if (!hasAdminClient()) {
     return (
-      <BookShell title="Booking unavailable">
+      <BookShell title="Booking unavailable" auth={null}>
         <p className="text-sm text-muted-foreground">
           Server configuration is incomplete (missing service role key). The business cannot accept
           online bookings yet.
@@ -38,17 +41,26 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const profile = user ? await getCurrentProfile() : null;
 
-  let viewer: "guest" | "client" | "company_owner" = "guest";
-  if (profile?.role === "company_owner") {
-    viewer = "company_owner";
-  } else if (profile?.role === "client" && user) {
-    viewer = "client";
+  if (!user) {
+    redirect(`${clientLoginPath}?next=${encodeURIComponent(`/book/${slug}`)}`);
   }
 
+  const profile = await getCurrentProfile();
+
+  let viewer: "client" | "company_owner" | "company_owner_other" = "client";
+  if (profile?.role === "company_owner") {
+    const ownCompany = await getCompanyForOwner(user.id);
+    viewer = ownCompany?.slug === slug ? "company_owner" : "company_owner_other";
+  }
+
+  const authHeader = {
+    displayName: profile?.full_name?.trim() || user.email || "Account",
+    role: profile?.role ?? "client",
+  };
+
   return (
-    <BookShell title={booking.company.name}>
+    <BookShell title={booking.company.name} auth={authHeader}>
       <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
         <Card>
           <CardHeader>
@@ -93,12 +105,19 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
   );
 }
 
+type BookShellAuth = {
+  displayName: string;
+  role: string;
+};
+
 function BookShell({
   title,
   children,
+  auth,
 }: {
   title: string;
   children: React.ReactNode;
+  auth: BookShellAuth | null;
 }) {
   return (
     <div className="min-h-svh bg-muted/30">
@@ -108,9 +127,29 @@ function BookShell({
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Link href="/login/client" className="text-sm text-primary underline-offset-4 hover:underline">
-            Customer login
-          </Link>
+          {auth ? (
+            <>
+              <span className="hidden max-w-[12rem] truncate text-sm text-muted-foreground sm:inline">
+                {auth.displayName}
+              </span>
+              {auth.role === "company_owner" ? (
+                <Link
+                  href={dashboardPath}
+                  className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  Dashboard
+                </Link>
+              ) : (
+                <Link
+                  href={clientAccountPath}
+                  className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  My account
+                </Link>
+              )}
+              <SignOutButton />
+            </>
+          ) : null}
         </div>
       </header>
       <main className="mx-auto max-w-4xl p-4 md:p-8">

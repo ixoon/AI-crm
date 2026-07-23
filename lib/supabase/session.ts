@@ -15,6 +15,13 @@ import { createServerClient } from "@supabase/ssr";
 
 import { getSupabaseAnonKey } from "@/lib/supabase/env";
 
+function safeNextPath(next: string | null, fallback: string): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//")) {
+    return fallback;
+  }
+  return next;
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -63,6 +70,13 @@ export async function updateSession(request: NextRequest) {
 
   const isAccount = pathname === clientAccountPath;
   const isBookPath = pathname.startsWith("/book/");
+
+  if (isBookPath && !user) {
+    const url = request.nextUrl.clone();
+    url.pathname = clientLoginPath;
+    url.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(url);
+  }
 
   if (isAccount && !user) {
     const url = request.nextUrl.clone();
@@ -145,7 +159,7 @@ export async function updateSession(request: NextRequest) {
     }
   }
 
-  if (user && isClientAuth && !pathname.startsWith("/register/company") && !isBookPath) {
+  if (user && isClientAuth && !pathname.startsWith("/register/company")) {
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
@@ -154,7 +168,9 @@ export async function updateSession(request: NextRequest) {
 
     if (profile?.role === "client") {
       const url = request.nextUrl.clone();
-      url.pathname = clientAccountPath;
+      const nextParam = request.nextUrl.searchParams.get("next");
+      url.pathname = safeNextPath(nextParam, clientAccountPath);
+      url.search = "";
       return NextResponse.redirect(url);
     }
   }

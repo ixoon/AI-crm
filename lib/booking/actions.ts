@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { emailCompanyNewBooking } from "@/lib/email/booking-emails";
+import { resolveCompanyNotificationEmail } from "@/lib/email/resolve-company-email";
 import { getProfile } from "@/lib/auth/profile";
 import { getBookingPageBySlug } from "@/lib/booking/queries";
 import { createAdminClient, hasAdminClient } from "@/lib/supabase/admin";
@@ -143,6 +145,35 @@ export async function requestAppointment(
     body: `${clientName} requested ${service.name}.`,
     related_appointment_id: appointment.id,
   });
+
+  const { data: companyRow } = await admin
+    .from("companies")
+    .select("name, email, owner_id")
+    .eq("id", booking.company.id)
+    .single();
+
+  if (companyRow) {
+    const companyEmail = await resolveCompanyNotificationEmail(
+      admin,
+      booking.company.id,
+      companyRow.owner_id,
+      companyRow.email,
+    );
+
+    if (companyEmail) {
+      await emailCompanyNewBooking({
+        companyEmail,
+        companyName: companyRow.name,
+        clientName,
+        clientEmail: profile.email ?? user.email ?? null,
+        serviceName: service.name,
+        startsAt: startsAt.toISOString(),
+        reason,
+      });
+    } else {
+      console.error("New booking: no company email for notification", booking.company.id);
+    }
+  }
 
   revalidatePath(`/book/${slug}`);
   revalidatePath("/dashboard");
