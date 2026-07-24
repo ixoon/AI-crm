@@ -9,8 +9,8 @@ import { Building2Icon, UserRoundIcon } from "lucide-react";
 export default function LoginHubPage() {
   return (
     <AuthShell
-      title="Welcome back"
-      description="Choose how you use AI CRM."
+      title="Sign in"
+      description="Choose whether you manage a business or book as a customer."
       footer={
         <Link href="/" className="underline-offset-4 hover:underline">
           Back to home
@@ -26,12 +26,12 @@ export default function LoginHubPage() {
             <Building2Icon className="size-5" />
           </span>
           <span>
-            <span className="block font-medium">Business</span>
+            <span className="block font-medium">I run a business</span>
             <span className="mt-0.5 block text-sm text-muted-foreground">
-              Dashboard, clients, appointments
+              Dashboard, clients, appointments, and settings
             </span>
             <span className={cn(buttonVariants({ size: "sm" }), "mt-3 inline-flex")}>
-              Company login
+              Sign in to dashboard
             </span>
           </span>
         </Link>
@@ -43,9 +43,9 @@ export default function LoginHubPage() {
             <UserRoundIcon className="size-5" />
           </span>
           <span>
-            <span className="block font-medium">Customer</span>
+            <span className="block font-medium">I&apos;m a customer</span>
             <span className="mt-0.5 block text-sm text-muted-foreground">
-              Book and track your visits
+              View appointments and booking status
             </span>
             <span
               className={cn(
@@ -53,7 +53,7 @@ export default function LoginHubPage() {
                 "mt-3 inline-flex",
               )}
             >
-              Customer login
+              Sign in to my appointments
             </span>
           </span>
         </Link>
