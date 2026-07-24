@@ -18,6 +18,17 @@ import type { Service } from "@/lib/company/types";
 
 const initialState: CompanyActionState = {};
 
+function formatPrice(price: number | null): string | null {
+  if (price == null) {
+    return null;
+  }
+  return new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 2,
+  }).format(price);
+}
+
 function formatDuration(minutes: number): string {
   if (minutes < 60) {
     return `${minutes} min`;
@@ -55,8 +66,8 @@ export function ServicesManager({ services, onboarding = false }: ServicesManage
           <CardTitle>{editingService ? "Edit service" : "Add service"}</CardTitle>
           <CardDescription>
             {onboarding && services.length === 0
-              ? "Add at least one service so clients can book online."
-              : "Name and duration — used when clients book appointments."}
+              ? "Review suggested services for your industry or add your own."
+              : "Name, duration, and optional price — used when clients book appointments."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -74,7 +85,7 @@ export function ServicesManager({ services, onboarding = false }: ServicesManage
               onSubmit={() => setEditingId(null)}
             >
               <input type="hidden" name="serviceId" value={editingService.id} />
-              <FieldGroup className="gap-4 sm:grid sm:grid-cols-2">
+              <FieldGroup className="gap-4 sm:grid sm:grid-cols-3">
                 <Field>
                   <FieldLabel htmlFor="edit-name">Name</FieldLabel>
                   <Input
@@ -98,6 +109,18 @@ export function ServicesManager({ services, onboarding = false }: ServicesManage
                     required
                   />
                 </Field>
+                <Field>
+                  <FieldLabel htmlFor="edit-price">Price (EUR, optional)</FieldLabel>
+                  <Input
+                    id="edit-price"
+                    name="price"
+                    type="number"
+                    min={0}
+                    step={0.01}
+                    className="h-9"
+                    defaultValue={editingService.price ?? ""}
+                  />
+                </Field>
               </FieldGroup>
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" className="h-9" disabled={editPending}>
@@ -115,7 +138,7 @@ export function ServicesManager({ services, onboarding = false }: ServicesManage
             </form>
           ) : (
             <form action={createAction} className="space-y-4">
-              <FieldGroup className="gap-4 sm:grid sm:grid-cols-2">
+              <FieldGroup className="gap-4 sm:grid sm:grid-cols-3">
                 <Field>
                   <FieldLabel htmlFor="name">Name</FieldLabel>
                   <Input
@@ -137,6 +160,18 @@ export function ServicesManager({ services, onboarding = false }: ServicesManage
                     className="h-9"
                     defaultValue={30}
                     required
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="price">Price (EUR, optional)</FieldLabel>
+                  <Input
+                    id="price"
+                    name="price"
+                    type="number"
+                    min={0}
+                    step={0.01}
+                    className="h-9"
+                    placeholder="e.g. 45"
                   />
                 </Field>
               </FieldGroup>
@@ -173,6 +208,7 @@ export function ServicesManager({ services, onboarding = false }: ServicesManage
                     <p className="font-medium">{service.name}</p>
                     <p className="text-sm text-muted-foreground">
                       {formatDuration(service.duration_minutes)}
+                      {formatPrice(service.price) ? ` · ${formatPrice(service.price)}` : ""}
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">

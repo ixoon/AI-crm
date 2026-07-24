@@ -83,7 +83,7 @@ export function RegisterCompanyForm() {
         </FieldGroup>
 
         <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-          Free trial — paid plans (€5/month) will be added later.
+          €5/month after a 7-day free trial. You won&apos;t be charged during the trial.
         </p>
 
         <Button type="submit" className="h-10 w-full" disabled={pending}>

@@ -1,7 +1,9 @@
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { ServicesManager } from "@/components/dashboard/services-manager";
 import { companyProfileComplete } from "@/lib/company/onboarding";
+import { seedIndustryServicesIfEmpty } from "@/lib/company/service-presets";
 import { listActiveServices, requireCompanyForOwner } from "@/lib/company/queries";
+import { createClient } from "@/lib/supabase/server";
 
 type ServicesPageProps = {
   searchParams: Promise<{ onboarding?: string }>;
@@ -9,7 +11,14 @@ type ServicesPageProps = {
 
 export default async function ServicesPage({ searchParams }: ServicesPageProps) {
   const { company } = await requireCompanyForOwner();
-  const services = await listActiveServices(company.id);
+  let services = await listActiveServices(company.id);
+
+  if (services.length === 0 && company.industry) {
+    const supabase = await createClient();
+    await seedIndustryServicesIfEmpty(supabase, company.id, company.industry);
+    services = await listActiveServices(company.id);
+  }
+
   const params = await searchParams;
   const onboarding =
     params.onboarding === "1" ||

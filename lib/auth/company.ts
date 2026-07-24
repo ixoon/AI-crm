@@ -1,4 +1,5 @@
 import { slugifyCompanyName } from "@/lib/auth/slug";
+import { paymentsEnabled } from "@/lib/payments/env";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export async function createCompanyForOwner(
@@ -26,7 +27,7 @@ export async function createCompanyForOwner(
       name: companyName,
       slug,
       email,
-      subscription_status: "trial",
+      subscription_status: paymentsEnabled() ? "incomplete" : "trial",
       subscription_plan: "free",
     });
 

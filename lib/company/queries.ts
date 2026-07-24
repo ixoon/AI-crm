@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Company, Service } from "@/lib/company/types";
 
 const companyColumns =
-  "id, owner_id, name, slug, industry, phone, email, address, logo_url, accent_color, subscription_status, subscription_plan, created_at, updated_at";
+  "id, owner_id, name, slug, industry, phone, email, address, logo_url, accent_color, subscription_status, subscription_plan, paypal_subscription_id, created_at, updated_at";
 
 export async function getCompanyForOwner(userId: string): Promise<Company | null> {
   const supabase = await createClient();

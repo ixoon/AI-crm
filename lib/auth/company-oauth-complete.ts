@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createCompanyForOwner } from "@/lib/auth/company";
 import type { AuthActionState } from "@/lib/auth/actions";
 import { dashboardPath } from "@/lib/auth/constants";
+import { seedIndustryServicesIfEmpty } from "@/lib/company/service-presets";
 import { createClient } from "@/lib/supabase/server";
 
 export async function completeCompanyOAuthSignup(
@@ -50,6 +51,16 @@ export async function completeCompanyOAuthSignup(
 
   if (industry) {
     await supabase.from("companies").update({ industry }).eq("owner_id", user.id);
+  }
+
+  const { data: companyRow } = await supabase
+    .from("companies")
+    .select("id, industry")
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (companyRow) {
+    await seedIndustryServicesIfEmpty(supabase, companyRow.id, companyRow.industry);
   }
 
   redirect(dashboardPath);

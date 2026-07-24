@@ -107,6 +107,49 @@ async function updateAppointmentDecision(
   };
 }
 
+async function updateAppointmentStatus(
+  appointmentId: string,
+  status: "cancelled" | "completed",
+): Promise<AppointmentActionState> {
+  const { company } = await requireCompanyForOwner();
+  const supabase = await createClient();
+
+  const allowedFrom =
+    status === "completed" ? (["confirmed"] as const) : (["confirmed", "pending"] as const);
+
+  const { data, error } = await supabase
+    .from("appointments")
+    .update({ status })
+    .eq("id", appointmentId)
+    .eq("company_id", company.id)
+    .in("status", [...allowedFrom])
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Appointment not found or cannot be updated." };
+  }
+
+  if (status === "cancelled") {
+    await supabase.from("notifications").insert({
+      company_id: company.id,
+      type: "cancellation",
+      title: "Appointment cancelled",
+      body: "You cancelled an appointment from the dashboard.",
+      related_appointment_id: appointmentId,
+    });
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/appointments");
+  return {
+    success: status === "completed" ? "Appointment marked as completed." : "Appointment cancelled.",
+  };
+}
+
 export async function confirmAppointment(
   _prev: AppointmentActionState,
   formData: FormData,
@@ -129,4 +172,26 @@ export async function declineAppointment(
     return { error: "Missing appointment." };
   }
   return updateAppointmentDecision(appointmentId, "cancelled", comment);
+}
+
+export async function cancelAppointment(
+  _prev: AppointmentActionState,
+  formData: FormData,
+): Promise<AppointmentActionState> {
+  const appointmentId = String(formData.get("appointmentId") ?? "").trim();
+  if (!appointmentId) {
+    return { error: "Missing appointment." };
+  }
+  return updateAppointmentStatus(appointmentId, "cancelled");
+}
+
+export async function completeAppointment(
+  _prev: AppointmentActionState,
+  formData: FormData,
+): Promise<AppointmentActionState> {
+  const appointmentId = String(formData.get("appointmentId") ?? "").trim();
+  if (!appointmentId) {
+    return { error: "Missing appointment." };
+  }
+  return updateAppointmentStatus(appointmentId, "completed");
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { CompanyAccountSecurity } from "@/components/dashboard/company-account-security";
+import { CompanyLogoForm } from "@/components/dashboard/company-logo-form";
 import { CompanySettingsForm } from "@/components/dashboard/company-settings-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { companyProfileComplete } from "@/lib/company/onboarding";
@@ -53,6 +54,8 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           appOrigin={appOrigin()}
           onboarding={onboarding}
         />
+
+        {!onboarding ? <CompanyLogoForm logoUrl={company.logo_url} /> : null}
 
         {!onboarding && user?.email ? (
           <CompanyAccountSecurity userEmail={user.email} hasEmailPassword={hasEmailPassword} />

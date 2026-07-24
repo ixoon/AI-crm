@@ -3,8 +3,16 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   timeStyle: "short",
 });
 
+const dateFormatter = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+});
+
 export function formatDateTime(iso: string): string {
   return dateTimeFormatter.format(new Date(iso));
+}
+
+export function formatDate(iso: string): string {
+  return dateFormatter.format(new Date(iso));
 }
 
 /** Value for `<input type="datetime-local" />` in local timezone. */

@@ -11,6 +11,7 @@ import {
 } from "@/lib/auth/constants";
 import { createCompanyForOwner, ensureCompanyForOwnerFromMetadata } from "@/lib/auth/company";
 import { ensureProfileForUser } from "@/lib/auth/profile";
+import { seedIndustryServicesIfEmpty } from "@/lib/company/service-presets";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthActionState = {
@@ -196,6 +197,16 @@ export async function signUpCompany(
         .from("companies")
         .update({ industry })
         .eq("owner_id", data.user.id);
+    }
+
+    const { data: companyRow } = await supabase
+      .from("companies")
+      .select("id, industry")
+      .eq("owner_id", data.user.id)
+      .maybeSingle();
+
+    if (companyRow) {
+      await seedIndustryServicesIfEmpty(supabase, companyRow.id, companyRow.industry);
     }
 
     redirect(dashboardPath);

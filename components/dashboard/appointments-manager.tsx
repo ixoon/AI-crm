@@ -9,6 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
+  cancelAppointment,
+  completeAppointment,
   confirmAppointment,
   declineAppointment,
   type AppointmentActionState,
@@ -103,7 +105,70 @@ function PendingAppointmentRow({ item }: { item: AppointmentListItem }) {
   );
 }
 
+function ManagedAppointmentRow({ item }: { item: AppointmentListItem }) {
+  const [cancelState, cancelAction, cancelPending] = useActionState(
+    cancelAppointment,
+    initialState,
+  );
+  const [completeState, completeAction, completePending] = useActionState(
+    completeAppointment,
+    initialState,
+  );
+  const feedback =
+    cancelState.error || cancelState.success || completeState.error || completeState.success;
+  const feedbackIsError = Boolean(cancelState.error || completeState.error);
+
+  return (
+    <li className="space-y-3 rounded-xl border bg-card p-4">
+      {feedback ? (
+        <Alert variant={feedbackIsError ? "destructive" : "default"}>
+          <AlertDescription>{feedback}</AlertDescription>
+        </Alert>
+      ) : null}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="font-medium">{item.client.name}</p>
+          <p className="text-sm text-muted-foreground">
+            {item.service?.name ?? "Service"} · {formatDateTime(item.starts_at)}
+          </p>
+          {item.company_comment ? (
+            <p className="text-xs text-muted-foreground">Note: {item.company_comment}</p>
+          ) : null}
+        </div>
+        <Badge variant="secondary" className="w-fit capitalize">
+          {item.status}
+        </Badge>
+      </div>
+      {item.status === "confirmed" ? (
+        <div className="flex flex-wrap gap-2 border-t pt-3">
+          <form action={completeAction}>
+            <input type="hidden" name="appointmentId" value={item.id} />
+            <Button type="submit" className="h-8" disabled={completePending || cancelPending}>
+              Mark completed
+            </Button>
+          </form>
+          <form action={cancelAction}>
+            <input type="hidden" name="appointmentId" value={item.id} />
+            <Button
+              type="submit"
+              variant="outline"
+              className="h-8"
+              disabled={completePending || cancelPending}
+            >
+              Cancel appointment
+            </Button>
+          </form>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
 function AppointmentRow({ item }: { item: AppointmentListItem }) {
+  if (item.status === "confirmed") {
+    return <ManagedAppointmentRow item={item} />;
+  }
+
   return (
     <li className="flex flex-col gap-2 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
       <div>

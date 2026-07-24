@@ -1,14 +1,26 @@
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { NotificationsMenu } from "@/components/dashboard/notifications-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { requireCompanyForOwner } from "@/lib/company/queries";
+import {
+  countUnreadNotifications,
+  listNotificationsForCompany,
+} from "@/lib/notifications/queries";
 
 type DashboardHeaderProps = {
   title: string;
   description?: string;
 };
 
-export function DashboardHeader({ title, description }: DashboardHeaderProps) {
+export async function DashboardHeader({ title, description }: DashboardHeaderProps) {
+  const { company } = await requireCompanyForOwner();
+  const [notifications, unreadCount] = await Promise.all([
+    listNotificationsForCompany(company.id, { limit: 12 }),
+    countUnreadNotifications(company.id),
+  ]);
+
   return (
     <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur-md">
       <SidebarTrigger className="-ml-1" />
@@ -19,6 +31,7 @@ export function DashboardHeader({ title, description }: DashboardHeaderProps) {
           <p className="truncate text-xs text-muted-foreground">{description}</p>
         ) : null}
       </div>
+      <NotificationsMenu notifications={notifications} unreadCount={unreadCount} />
       <ThemeToggle />
       <SignOutButton />
     </header>

@@ -1,7 +1,12 @@
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ClientsManager } from "@/components/dashboard/clients-manager";
+import { listClientsForCompany } from "@/lib/clients/queries";
+import { requireCompanyForOwner } from "@/lib/company/queries";
 
-export default function ClientsPage() {
+export default async function ClientsPage() {
+  const { company } = await requireCompanyForOwner();
+  const clients = await listClientsForCompany(company.id);
+
   return (
     <>
       <DashboardHeader
@@ -9,15 +14,7 @@ export default function ClientsPage() {
         description="Manage contact details, notes, and interaction history."
       />
       <div className="p-4 md:p-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Client list</CardTitle>
-            <CardDescription>CRUD and timeline views will be implemented here.</CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Coming soon: add clients, custom fields, last call/visit, and PDF export.
-          </CardContent>
-        </Card>
+        <ClientsManager clients={clients} industry={company.industry} />
       </div>
     </>
   );

@@ -11,6 +11,7 @@ export type Company = {
   accent_color: string | null;
   subscription_status: string | null;
   subscription_plan: string | null;
+  paypal_subscription_id: string | null;
   created_at: string;
   updated_at: string;
 };
