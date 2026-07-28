@@ -5,12 +5,33 @@ import {
   SUBSCRIPTION_TRIAL_DAYS,
   getPayPalApiBase,
   getPayPalCredentials,
-  getPayPalPlanIdFromEnv,
+  getPayPalImmediatePlanIdFromEnv,
+  getPayPalMode,
+  getPayPalTrialPlanIdFromEnv,
   getPayPalWebhookId,
 } from "@/lib/payments/env";
 
-const PLAN_SETTING_KEY = "paypal_plan_id";
-const PRODUCT_SETTING_KEY = "paypal_product_id";
+/**
+ * Cached product/plan ids are namespaced per PayPal mode. A sandbox id does not
+ * exist in live, so reusing it after switching modes would break checkout.
+ */
+function settingKey(name: "product" | "plan_trial" | "plan_immediate"): string {
+  return `paypal_${name}_${getPayPalMode()}`;
+}
+
+/** Pre-mode-namespacing keys. Only meaningful for existing sandbox testing. */
+const LEGACY_SANDBOX_KEYS = [
+  "paypal_plan_id_trial",
+  "paypal_plan_id_immediate",
+  "paypal_plan_id",
+];
+
+export type SubscriptionPlanKind = "trial" | "immediate";
+
+export type SubscriptionPlanIds = {
+  trial: string;
+  immediate: string;
+};
 
 type PayPalLink = { href: string; rel: string; method?: string };
 
@@ -66,7 +87,8 @@ async function writeSetting(key: string, value: string): Promise<void> {
 }
 
 async function ensureProductId(token: string): Promise<string> {
-  const cached = await readSetting(PRODUCT_SETTING_KEY);
+  const cacheKey = settingKey("product");
+  const cached = await readSetting(cacheKey);
   if (cached) {
     return cached;
   }
@@ -92,23 +114,18 @@ async function ensureProductId(token: string): Promise<string> {
   }
 
   const data = (await res.json()) as { id: string };
-  await writeSetting(PRODUCT_SETTING_KEY, data.id);
+  await writeSetting(cacheKey, data.id);
   return data.id;
 }
 
-async function createPlan(token: string, productId: string): Promise<string> {
-  const res = await fetch(`${getPayPalApiBase()}/v1/billing/plans`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      product_id: productId,
-      name: "AI CRM Monthly",
-      description: `€${SUBSCRIPTION_PRICE_EUR}/month with a ${SUBSCRIPTION_TRIAL_DAYS}-day free trial.`,
-      status: "ACTIVE",
-      billing_cycles: [
+async function createPlan(
+  token: string,
+  productId: string,
+  kind: SubscriptionPlanKind,
+): Promise<string> {
+  const withTrial = kind === "trial";
+  const billingCycles = withTrial
+    ? [
         {
           frequency: { interval_unit: "DAY", interval_count: SUBSCRIPTION_TRIAL_DAYS },
           tenure_type: "TRIAL",
@@ -130,7 +147,36 @@ async function createPlan(token: string, productId: string): Promise<string> {
             },
           },
         },
-      ],
+      ]
+    : [
+        {
+          frequency: { interval_unit: "MONTH", interval_count: 1 },
+          tenure_type: "REGULAR",
+          sequence: 1,
+          total_cycles: 0,
+          pricing_scheme: {
+            fixed_price: {
+              value: SUBSCRIPTION_PRICE_EUR,
+              currency_code: SUBSCRIPTION_CURRENCY,
+            },
+          },
+        },
+      ];
+
+  const res = await fetch(`${getPayPalApiBase()}/v1/billing/plans`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      product_id: productId,
+      name: withTrial ? "AI CRM Monthly (7-day trial)" : "AI CRM Monthly",
+      description: withTrial
+        ? `€${SUBSCRIPTION_PRICE_EUR}/month after a ${SUBSCRIPTION_TRIAL_DAYS}-day free trial.`
+        : `€${SUBSCRIPTION_PRICE_EUR}/month, billed immediately.`,
+      status: "ACTIVE",
+      billing_cycles: billingCycles,
       payment_preferences: {
         auto_bill_outstanding: true,
         setup_fee_failure_action: "CANCEL",
@@ -149,69 +195,73 @@ async function createPlan(token: string, productId: string): Promise<string> {
   return data.id;
 }
 
-export async function ensureSubscriptionPlanId(): Promise<string> {
-  const fromEnv = getPayPalPlanIdFromEnv();
+async function ensurePlanId(token: string, productId: string, kind: SubscriptionPlanKind): Promise<string> {
+  const fromEnv = kind === "trial" ? getPayPalTrialPlanIdFromEnv() : getPayPalImmediatePlanIdFromEnv();
   if (fromEnv) {
     return fromEnv;
   }
 
-  const cached = await readSetting(PLAN_SETTING_KEY);
+  const cacheKey = settingKey(kind === "trial" ? "plan_trial" : "plan_immediate");
+  const cached = await readSetting(cacheKey);
   if (cached) {
     return cached;
   }
 
-  const token = await getAccessToken();
-  const productId = await ensureProductId(token);
-  const planId = await createPlan(token, productId);
-  await writeSetting(PLAN_SETTING_KEY, planId);
+  const planId = await createPlan(token, productId, kind);
+  await writeSetting(cacheKey, planId);
   return planId;
 }
 
-export async function createSubscription(opts: {
-  planId: string;
-  customId: string;
-  returnUrl: string;
-  cancelUrl: string;
-  subscriberEmail?: string;
-}): Promise<{ id: string; approveUrl: string | null }> {
+export async function ensureSubscriptionPlanIds(): Promise<SubscriptionPlanIds> {
   const token = await getAccessToken();
-  const res = await fetch(`${getPayPalApiBase()}/v1/billing/subscriptions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Prefer: "return=representation",
-    },
-    body: JSON.stringify({
-      plan_id: opts.planId,
-      custom_id: opts.customId,
-      subscriber: opts.subscriberEmail
-        ? { email_address: opts.subscriberEmail }
-        : undefined,
-      application_context: {
-        brand_name: "AI CRM",
-        locale: "en-US",
-        user_action: "SUBSCRIBE_NOW",
-        shipping_preference: "NO_SHIPPING",
-        payment_method: {
-          payer_selected: "PAYPAL",
-          payee_preferred: "IMMEDIATE_PAYMENT_REQUIRED",
-        },
-        return_url: opts.returnUrl,
-        cancel_url: opts.cancelUrl,
-      },
-    }),
-    cache: "no-store",
-  });
+  const productId = await ensureProductId(token);
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`PayPal subscription creation failed (${res.status}): ${text}`);
+  const [trial, immediate] = await Promise.all([
+    ensurePlanId(token, productId, "trial"),
+    ensurePlanId(token, productId, "immediate"),
+  ]);
+
+  return { trial, immediate };
+}
+
+/** All plan ids that may appear on a legitimate checkout for the current mode. */
+async function getKnownSubscriptionPlanIds(): Promise<Set<string>> {
+  const ids = new Set<string>();
+
+  for (const fromEnv of [getPayPalTrialPlanIdFromEnv(), getPayPalImmediatePlanIdFromEnv()]) {
+    if (fromEnv) {
+      ids.add(fromEnv);
+    }
   }
 
-  const data = (await res.json()) as PayPalSubscription;
-  const approveUrl = data.links?.find((link) => link.rel === "approve")?.href ?? null;
-  return { id: data.id, approveUrl };
+  const keys = [settingKey("plan_trial"), settingKey("plan_immediate")];
+  if (getPayPalMode() === "sandbox") {
+    keys.push(...LEGACY_SANDBOX_KEYS);
+  }
+
+  const cached = await Promise.all(keys.map((key) => readSetting(key)));
+  for (const value of cached) {
+    if (value) {
+      ids.add(value);
+    }
+  }
+
+  return ids;
+}
+
+export async function isKnownSubscriptionPlanId(planId: string): Promise<boolean> {
+  const ids = await getKnownSubscriptionPlanIds();
+  return ids.has(planId);
+}
+
+export async function isTrialSubscriptionPlanId(planId: string): Promise<boolean> {
+  const fromEnv = getPayPalTrialPlanIdFromEnv();
+  if (fromEnv && planId === fromEnv) {
+    return true;
+  }
+
+  const cachedTrial = await readSetting(settingKey("plan_trial"));
+  return planId === cachedTrial;
 }
 
 export async function getSubscription(id: string): Promise<PayPalSubscription> {

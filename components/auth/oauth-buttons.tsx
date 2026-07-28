@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import type { AuthFlow, OAuthProvider, UserRole } from "@/lib/auth/constants";
+import type { AuthFlow, UserRole } from "@/lib/auth/constants";
 import { oauthStartPath } from "@/lib/auth/oauth-paths";
 import { cn } from "@/lib/utils";
 
@@ -27,17 +27,6 @@ function GoogleIcon({ className }: { className?: string }) {
   );
 }
 
-function MicrosoftIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden>
-      <path fill="#F25022" d="M1 1h10v10H1z" />
-      <path fill="#7FBA00" d="M13 1h10v10H13z" />
-      <path fill="#00A4EF" d="M1 13h10v10H1z" />
-      <path fill="#FFB900" d="M13 13h10v10H13z" />
-    </svg>
-  );
-}
-
 type OAuthButtonsProps = {
   role: UserRole;
   flow: AuthFlow;
@@ -56,13 +45,6 @@ export function OAuthButtons({ role, flow, next }: OAuthButtonsProps) {
       >
         <GoogleIcon className="size-4" />
         Continue with Google
-      </Link>
-      <Link
-        href={oauthStartPath("azure", role, flow, next)}
-        className={cn(oauthButtonClassName)}
-      >
-        <MicrosoftIcon className="size-4" />
-        Continue with Microsoft
       </Link>
     </div>
   );

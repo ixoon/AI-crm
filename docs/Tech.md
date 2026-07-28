@@ -7,7 +7,7 @@
 - **Styling:** Tailwind CSS v4 + **shadcn/ui** komponente.
 - **Tema:** `next-themes` — svetla osnova + tamni akcenti + toggle. Akcentna boja: indigo.
 - **Backend / baza:** Supabase (Postgres + Auth + RLS + Storage).
-- **Auth:** Supabase Auth (email/lozinka + Google/Microsoft OAuth), `@supabase/ssr`.
+- **Auth:** Supabase Auth (email/lozinka + Google OAuth), `@supabase/ssr`.
 - **Email:** Brevo (transactional email API).
 - **PDF:** `@react-pdf/renderer` (server-side generisanje PDF-a).
 - **Deploy:** Vercel (frontend + API routes) + Supabase cloud.
@@ -78,19 +78,25 @@ docs/
 - Template-i: `new_booking` (firmi), `booking_confirmed` / `booking_rejected` (klijentu).
 - API ključ u env varijablama, nikad na klijentu.
 
-## 8. Environment varijable (predlog)
-```
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=      # samo server
-BREVO_API_KEY=                  # samo server
-NEXT_PUBLIC_APP_URL=
-```
+## 8. Environment varijable
+Kompletna lista sa komentarima je u `.env.example`. Sažeto: Supabase (URL, publishable
+key, service role), `NEXT_PUBLIC_APP_URL`, Brevo (API key + sender), PayPal (mode,
+client id/secret, webhook id) i `PAYMENTS_ENABLED` kao master prekidač za naplatu.
 
-## 9. Naplata (kasnije)
-- Polja u `companies` (`subscription_status`, `subscription_plan`) su spremna.
-- PayPal integracija (webhook u `app/api/webhooks/`) dodaje se u kasnijoj fazi.
+## 9. Naplata (PayPal Subscriptions)
+- €5/mesec. Korisnik na `/subscribe` bira **plaćanje odmah** ili **7-dnevni free trial** —
+  to su dva odvojena PayPal billing plana.
+- Planovi i proizvod se kreiraju automatski pri prvom checkout-u i keširaju u
+  `app_settings`, sa ključevima odvojenim po modu (`..._sandbox` / `..._live`).
+- `lib/payments/` — `env.ts` (config), `paypal.ts` (API klijent), `actions.ts`
+  (aktivacija), `subscription.ts` (statusi i pristup).
+- Statusi u `companies.subscription_status`: `trial`, `active`, `incomplete`, `inactive`.
+  Pristup dashboardu imaju `trial` i `active`; guard je u `app/dashboard/layout.tsx`.
+- Webhook `app/api/webhooks/paypal/route.ts` verifikuje potpis kad je `PAYPAL_WEBHOOK_ID`
+  postavljen i sinhronizuje status na otkazivanje/suspenziju/naplatu.
+- `PAYMENTS_ENABLED=false` daje svim firmama pristup bez naplate (soft launch, testiranje).
 
-## 10. Hosting
+## 10. Hosting i produkcija
 - **Vercel** za Next.js (Hobby plan za razvoj; Pro kad krene komercijalna naplata).
 - **Supabase cloud** (Free tier) za bazu, auth, storage.
+- Produkcijski checklist: `docs/PRODUCTION.md`. Google OAuth: `docs/SUPABASE_AUTH.md`.

@@ -6,7 +6,7 @@ export default function CompleteCompanyOAuthPage() {
     <AuthShell
       badge="Business"
       title="Almost done"
-      description="Add your business details to finish Google or Microsoft signup."
+      description="Add your business details to finish Google signup."
       wide
     >
       <CompleteCompanyOAuthForm />

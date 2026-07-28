@@ -13,4 +13,6 @@ export const companyOAuthCompletePath = "/register/company/complete";
 export const dashboardPath = "/dashboard";
 export const clientAccountPath = "/account";
 
-export type OAuthProvider = "google" | "azure";
+export type OAuthProvider = "google";
+
+export const OAUTH_PROVIDERS: OAuthProvider[] = ["google"];

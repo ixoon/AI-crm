@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { requireCompanyForOwner } from "@/lib/company/queries";
 import { appPublicUrl } from "@/lib/email/env";
 import { getSubscription } from "@/lib/payments/paypal";
-import { mapPayPalStatus } from "@/lib/payments/subscription";
+import { resolveSubscriptionStatus } from "@/lib/payments/subscription";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
@@ -20,7 +20,14 @@ export async function GET(request: Request) {
   let status = "incomplete";
   try {
     const subscription = await getSubscription(subscriptionId);
-    status = mapPayPalStatus(subscription.status);
+    const resolved = await resolveSubscriptionStatus(subscription, company.id);
+
+    if (resolved.error) {
+      console.error("paypal return:", resolved.error, { plan_id: subscription.plan_id });
+      return NextResponse.redirect(new URL("/subscribe?error=plan", base));
+    }
+
+    status = resolved.status ?? "incomplete";
   } catch (error) {
     console.error("paypal return: lookup failed", error);
     return NextResponse.redirect(new URL("/subscribe?pending=1", base));
@@ -36,7 +43,7 @@ export async function GET(request: Request) {
     })
     .eq("id", company.id);
 
-  if (status === "active") {
+  if (status === "active" || status === "trial") {
     return NextResponse.redirect(new URL("/dashboard", base));
   }
 

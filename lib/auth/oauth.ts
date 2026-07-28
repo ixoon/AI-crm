@@ -55,10 +55,7 @@ export async function startOAuthRedirect(
     options: {
       redirectTo,
       skipBrowserRedirect: true,
-      queryParams:
-        provider === "google"
-          ? { access_type: "offline", prompt: "consent" }
-          : undefined,
+      queryParams: { access_type: "offline", prompt: "consent" },
     },
   });
 

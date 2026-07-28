@@ -21,7 +21,7 @@ fleksibilna polja, a ne kroz poseban kod.
 ## 3. Osnovne funkcionalnosti (MVP)
 
 ### 3.1 Autentikacija
-- Registracija/prijava: email + lozinka **i** Google/Microsoft OAuth (Supabase Auth).
+- Registracija/prijava: email + lozinka **i** Google OAuth (Supabase Auth).
 - Dva role-a: `company_owner` i `client`.
 
 ### 3.2 Upravljanje klijentima (CRM)

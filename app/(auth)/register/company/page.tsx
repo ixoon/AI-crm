@@ -35,7 +35,7 @@ export default async function RegisterCompanyPage({ searchParams }: PageProps) {
       badge="Business"
       wide
       title="Create business account"
-      description="Start your free trial workspace — billing comes later."
+      description="Create your business workspace — subscribe or start a free trial after signup."
       footer={
         <Link href={companyLoginPath} className="underline-offset-4 hover:underline">
           Already have a company account? Sign in

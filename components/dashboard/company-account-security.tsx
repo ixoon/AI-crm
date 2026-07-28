@@ -100,8 +100,8 @@ export function CompanyAccountSecurity({
             </form>
           ) : (
             <p className="text-sm text-muted-foreground">
-              You use Google or Microsoft to sign in. Send yourself a reset link to create a password
-              for email sign-in.
+              You use Google to sign in. Send yourself a reset link to create a password for email
+              sign-in.
             </p>
           )}
 

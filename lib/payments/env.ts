@@ -31,10 +31,27 @@ export function isPayPalConfigured(): boolean {
   return getPayPalCredentials() !== null;
 }
 
-export function getPayPalPlanIdFromEnv(): string | undefined {
-  return process.env.PAYPAL_PLAN_ID?.trim() || undefined;
+export function getPayPalTrialPlanIdFromEnv(): string | undefined {
+  return process.env.PAYPAL_PLAN_ID_TRIAL?.trim() || undefined;
+}
+
+export function getPayPalImmediatePlanIdFromEnv(): string | undefined {
+  return (
+    process.env.PAYPAL_PLAN_ID_IMMEDIATE?.trim() ||
+    process.env.PAYPAL_PLAN_ID?.trim() ||
+    undefined
+  );
 }
 
 export function getPayPalWebhookId(): string | undefined {
   return process.env.PAYPAL_WEBHOOK_ID?.trim() || undefined;
+}
+
+/** Public client id — safe to pass to the browser PayPal SDK. */
+export function getPayPalClientId(): string | undefined {
+  return (
+    process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID?.trim() ||
+    process.env.PAYPAL_CLIENT_ID?.trim() ||
+    undefined
+  );
 }

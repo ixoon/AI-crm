@@ -79,7 +79,7 @@ export default function Home() {
                 href={companyRegisterPath}
                 className={cn(buttonVariants({ size: "lg" }), "flex-1")}
               >
-                Start free trial
+                Get started
                 <ArrowRight className="size-4" />
               </Link>
               <Link
@@ -90,7 +90,7 @@ export default function Home() {
               </Link>
             </CardContent>
             <p className="px-6 pb-5 text-xs text-muted-foreground">
-              7-day free trial, then €5/month. Cancel anytime.
+              €5/month — pay now or choose a 7-day free trial at checkout. Cancel anytime.
             </p>
           </Card>
 

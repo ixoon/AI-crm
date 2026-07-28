@@ -8,7 +8,11 @@ const errorMessages: Record<string, string> = {
   company_only: "Only company accounts can access the dashboard.",
   no_company_account:
     "No company account found. Create a business account or use company login.",
-  oauth_start_failed: "Could not start social login. Try again.",
+  oauth_start_failed:
+    "Google login is not configured yet. Use email sign-in, or follow the setup steps below.",
+  missing_code: "Sign-in was interrupted. Please try again.",
+  session_failed: "Could not create a session. Please try again.",
+  profile_missing: "Account profile missing. Contact support.",
 };
 
 type PageProps = {
@@ -20,7 +24,7 @@ export default async function CompanyLoginPage({ searchParams }: PageProps) {
   const banner = params.registered
     ? "Business account created. Check your email to confirm, then sign in."
     : params.error
-      ? errorMessages[params.error] ?? params.error
+      ? errorMessages[params.error] ?? decodeURIComponent(params.error)
       : undefined;
 
   return (

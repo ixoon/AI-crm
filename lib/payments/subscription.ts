@@ -1,5 +1,10 @@
 import type { Company } from "@/lib/company/types";
 import { paymentsEnabled } from "@/lib/payments/env";
+import {
+  isKnownSubscriptionPlanId,
+  isTrialSubscriptionPlanId,
+  type PayPalSubscription,
+} from "@/lib/payments/paypal";
 
 export type SubscriptionStatus =
   | "trial"
@@ -39,4 +44,37 @@ export function mapPayPalStatus(status: string): SubscriptionStatus {
     default:
       return "incomplete";
   }
+}
+
+export type ResolvedSubscription = {
+  error?: string;
+  status?: SubscriptionStatus;
+};
+
+/** Validates ownership/plan and maps PayPal subscription → internal status. */
+export async function resolveSubscriptionStatus(
+  subscription: PayPalSubscription,
+  companyId: string,
+): Promise<ResolvedSubscription> {
+  if (subscription.custom_id && subscription.custom_id !== companyId) {
+    return { error: "This subscription does not belong to your company." };
+  }
+
+  if (subscription.plan_id && !(await isKnownSubscriptionPlanId(subscription.plan_id))) {
+    return { error: "Unexpected subscription plan." };
+  }
+
+  const mapped = mapPayPalStatus(subscription.status);
+  let status =
+    mapped === "incomplete" && subscription.status === "ACTIVE" ? "active" : mapped;
+
+  if (
+    status === "active" &&
+    subscription.plan_id &&
+    (await isTrialSubscriptionPlanId(subscription.plan_id))
+  ) {
+    status = "trial";
+  }
+
+  return { status };
 }

@@ -38,8 +38,15 @@ export async function GET(request: Request) {
   const { error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
+    const cookieStore = await cookies();
+    const intent = cookieStore.get(AUTH_INTENT_COOKIE)?.value as UserRole | undefined;
+    cookieStore.delete(AUTH_INTENT_COOKIE);
+    cookieStore.delete(AUTH_FLOW_COOKIE);
+
+    const loginPath =
+      intent === "company_owner" ? companyLoginPath : clientLoginPath;
     return NextResponse.redirect(
-      `${origin}${clientLoginPath}?error=${encodeURIComponent(error.message)}`,
+      `${origin}${loginPath}?error=${encodeURIComponent(error.message)}`,
     );
   }
 

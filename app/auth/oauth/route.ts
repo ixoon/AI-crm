@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import type { AuthFlow, OAuthProvider, UserRole } from "@/lib/auth/constants";
 import {
+  OAUTH_PROVIDERS,
   clientLoginPath,
   companyLoginPath,
 } from "@/lib/auth/constants";
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
     !provider ||
     !role ||
     !flow ||
-    !["google", "azure"].includes(provider) ||
+    !OAUTH_PROVIDERS.includes(provider) ||
     !["company_owner", "client"].includes(role) ||
     !["login", "register"].includes(flow)
   ) {
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
   const result = await startOAuthRedirect(provider, role, flow, next);
 
   if (result.url) {
-    return NextResponse.redirect(result.url);
+    return NextResponse.redirect(new URL(result.url, request.url));
   }
 
   const fallback =

@@ -49,7 +49,7 @@ export async function changeCompanyOwnerPassword(
 
   if (!userHasEmailPassword(user)) {
     return {
-      error: "You sign in with Google or Microsoft. Use “Email me a reset link” to set a password.",
+      error: "You sign in with Google. Use “Email me a reset link” to set a password.",
     };
   }
 

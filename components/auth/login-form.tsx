@@ -5,12 +5,14 @@ import { useActionState } from "react";
 
 import { AuthDivider } from "@/components/auth/auth-shell";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
+import { OAuthSetupNotice } from "@/components/auth/oauth-setup-notice";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { signInWithPassword, type AuthActionState } from "@/lib/auth/actions";
 import type { UserRole } from "@/lib/auth/constants";
+import { isOAuthSetupError } from "@/lib/auth/oauth-setup";
 
 const initialState: AuthActionState = {};
 
@@ -27,9 +29,15 @@ export function LoginForm({ role, next, banner, registerHref }: LoginFormProps) 
     initialState,
   );
 
+  const showOAuthSetup =
+    (banner && isOAuthSetupError(banner)) ||
+    (state.error && isOAuthSetupError(state.error));
+
   return (
     <div className="space-y-6">
       <OAuthButtons role={role} flow="login" next={next} />
+
+      {showOAuthSetup ? <OAuthSetupNotice /> : null}
 
       <AuthDivider />
 

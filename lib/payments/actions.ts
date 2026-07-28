@@ -1,55 +1,54 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 
 import { requireCompanyForOwner } from "@/lib/company/queries";
-import { appPublicUrl } from "@/lib/email/env";
-import { isPayPalConfigured } from "@/lib/payments/env";
-import { createSubscription, ensureSubscriptionPlanId } from "@/lib/payments/paypal";
+import { getSubscription } from "@/lib/payments/paypal";
+import { resolveSubscriptionStatus } from "@/lib/payments/subscription";
 import { createClient } from "@/lib/supabase/server";
 
 export type SubscriptionActionState = {
   error?: string;
 };
 
-export async function startSubscription(
-  _prev: SubscriptionActionState,
-  _formData: FormData,
+export async function activateSubscription(
+  subscriptionId: string,
 ): Promise<SubscriptionActionState> {
-  if (!isPayPalConfigured()) {
-    return { error: "Payments are not configured yet. Add PayPal keys to continue." };
+  const trimmed = subscriptionId.trim();
+  if (!trimmed) {
+    return { error: "Missing subscription." };
   }
 
   const { company } = await requireCompanyForOwner();
 
-  let approveUrl: string;
   try {
-    const planId = await ensureSubscriptionPlanId();
-    const base = appPublicUrl();
-    const subscription = await createSubscription({
-      planId,
-      customId: company.id,
-      returnUrl: `${base}/api/paypal/return`,
-      cancelUrl: `${base}/subscribe?cancelled=1`,
-      subscriberEmail: company.email ?? undefined,
-    });
+    const subscription = await getSubscription(trimmed);
+    const resolved = await resolveSubscriptionStatus(subscription, company.id);
 
-    if (!subscription.approveUrl) {
-      return { error: "Could not start PayPal checkout. Please try again." };
+    if (resolved.error || !resolved.status) {
+      return { error: resolved.error ?? "Could not activate subscription." };
     }
 
     const supabase = await createClient();
-    await supabase
+    const { error } = await supabase
       .from("companies")
-      .update({ paypal_subscription_id: subscription.id })
+      .update({
+        paypal_subscription_id: trimmed,
+        subscription_status: resolved.status,
+        subscription_plan: "monthly",
+      })
       .eq("id", company.id);
 
-    approveUrl = subscription.approveUrl;
+    if (error) {
+      return { error: error.message };
+    }
+
+    revalidatePath("/dashboard");
+    revalidatePath("/subscribe");
+    return {};
   } catch (error) {
     return {
-      error: error instanceof Error ? error.message : "Unexpected PayPal error.",
+      error: error instanceof Error ? error.message : "Could not activate subscription.",
     };
   }
-
-  redirect(approveUrl);
 }

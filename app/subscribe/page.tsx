@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
-import { SubscribeCta } from "@/components/dashboard/subscribe-cta";
+import { SubscribeCheckout } from "@/components/dashboard/subscribe-checkout";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,20 +11,33 @@ import { requireCompanyForOwner } from "@/lib/company/queries";
 import {
   SUBSCRIPTION_PRICE_EUR,
   SUBSCRIPTION_TRIAL_DAYS,
+  getPayPalClientId,
   isPayPalConfigured,
   paymentsEnabled,
 } from "@/lib/payments/env";
+import { ensureSubscriptionPlanIds, type SubscriptionPlanIds } from "@/lib/payments/paypal";
 import { companyHasAccess } from "@/lib/payments/subscription";
 
 type SubscribePageProps = {
   searchParams: Promise<{ cancelled?: string; pending?: string; error?: string }>;
 };
 
+function checkoutErrorMessage(error?: string): string | null {
+  switch (error) {
+    case "plan":
+      return "We could not match your subscription plan. Please refresh this page and try again, or contact support.";
+    case "missing":
+      return "PayPal did not return subscription details. Please try again.";
+    default:
+      return error ? "Something went wrong with checkout. Please try again." : null;
+  }
+}
+
 const perks = [
   "Unlimited clients and appointments",
   "Online booking page for customers",
   "Email notifications and PDF reports",
-  `${SUBSCRIPTION_TRIAL_DAYS}-day free trial, cancel anytime`,
+  "Pay now or start a 7-day free trial — your choice",
 ];
 
 export default async function SubscribePage({ searchParams }: SubscribePageProps) {
@@ -36,6 +49,21 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
 
   const params = await searchParams;
   const configured = isPayPalConfigured();
+  const clientId = getPayPalClientId();
+  const checkoutError = checkoutErrorMessage(params.error);
+
+  // A PayPal outage must not crash the page — fall back to the "not available"
+  // state so the owner still sees the plan and can reach support.
+  let planIds: SubscriptionPlanIds | null = null;
+  let planLoadFailed = false;
+  if (configured) {
+    try {
+      planIds = await ensureSubscriptionPlanIds();
+    } catch (error) {
+      console.error("subscribe: could not load PayPal plans", error);
+      planLoadFailed = true;
+    }
+  }
 
   return (
     <div className="relative flex min-h-svh flex-col overflow-hidden bg-background">
@@ -66,9 +94,9 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
             </AlertDescription>
           </Alert>
         ) : null}
-        {params.error ? (
+        {checkoutError ? (
           <Alert variant="destructive">
-            <AlertDescription>Something went wrong with checkout. Please try again.</AlertDescription>
+            <AlertDescription>{checkoutError}</AlertDescription>
           </Alert>
         ) : null}
 
@@ -80,7 +108,7 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
               <span className="text-base font-normal text-muted-foreground"> / month</span>
             </CardTitle>
             <CardDescription>
-              Start with a {SUBSCRIPTION_TRIAL_DAYS}-day free trial. You won&apos;t be charged today.
+              Subscribe now, or optionally start a {SUBSCRIPTION_TRIAL_DAYS}-day free trial first.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -103,14 +131,26 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
                   .
                 </AlertDescription>
               </Alert>
-            ) : !configured ? (
+            ) : planLoadFailed ? (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  We could not reach PayPal just now. Please refresh in a moment — if it keeps
+                  failing, contact support.
+                </AlertDescription>
+              </Alert>
+            ) : !clientId || !planIds ? (
               <Alert variant="destructive">
                 <AlertDescription>
                   Payments are not fully configured yet. Contact support.
                 </AlertDescription>
               </Alert>
             ) : (
-              <SubscribeCta />
+              <SubscribeCheckout
+                clientId={clientId}
+                planIds={planIds}
+                companyId={company.id}
+                subscriberEmail={company.email}
+              />
             )}
           </CardContent>
         </Card>
