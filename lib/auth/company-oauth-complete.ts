@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { createCompanyForOwner } from "@/lib/auth/company";
 import type { AuthActionState } from "@/lib/auth/actions";
-import { dashboardPath } from "@/lib/auth/constants";
+import { companyLoginPath, subscribePath } from "@/lib/auth/constants";
 import { seedIndustryServicesIfEmpty } from "@/lib/company/service-presets";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,7 +25,7 @@ export async function completeCompanyOAuthSignup(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login/company");
+    redirect(companyLoginPath);
   }
 
   const { data: profile } = await supabase
@@ -41,7 +41,7 @@ export async function completeCompanyOAuthSignup(
     .maybeSingle();
 
   if (existingCompany) {
-    redirect(dashboardPath);
+    redirect(subscribePath);
   }
 
   if (profile?.role !== "company_owner") {
@@ -80,5 +80,6 @@ export async function completeCompanyOAuthSignup(
     await seedIndustryServicesIfEmpty(supabase, companyRow.id, companyRow.industry);
   }
 
-  redirect(dashboardPath);
+  // New businesses go to billing first; /subscribe sends paid accounts to the dashboard.
+  redirect(subscribePath);
 }

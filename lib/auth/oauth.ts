@@ -7,6 +7,7 @@ import {
   clientLoginPath,
   companyLoginPath,
   dashboardPath,
+  subscribePath,
 } from "@/lib/auth/constants";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
@@ -44,7 +45,11 @@ export async function startOAuthRedirect(
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? "http://localhost:3000";
 
   const fallbackNext =
-    role === "company_owner" ? dashboardPath : clientAccountPath;
+    role === "company_owner"
+      ? flow === "register"
+        ? subscribePath
+        : dashboardPath
+      : clientAccountPath;
 
   const callbackParams = new URLSearchParams({
     next: safeNextPath(next ?? null, fallbackNext),

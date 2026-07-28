@@ -11,6 +11,7 @@ export const clientRegisterPath = "/register";
 export const companyRegisterPath = "/register/company";
 export const companyOAuthCompletePath = "/register/company/complete";
 export const dashboardPath = "/dashboard";
+export const subscribePath = "/subscribe";
 export const clientAccountPath = "/account";
 
 export type OAuthProvider = "google";

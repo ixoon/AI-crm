@@ -2,10 +2,11 @@ import Link from "next/link";
 
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegisterCompanyForm } from "@/components/auth/register-company-form";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { companyLoginPath } from "@/lib/auth/constants";
 
 type PageProps = {
-  searchParams: Promise<{ registered?: string }>;
+  searchParams: Promise<{ registered?: string; error?: string }>;
 };
 
 export default async function RegisterCompanyPage({ searchParams }: PageProps) {
@@ -42,6 +43,11 @@ export default async function RegisterCompanyPage({ searchParams }: PageProps) {
         </Link>
       }
     >
+      {params.error ? (
+        <Alert className="mb-4">
+          <AlertDescription>{decodeURIComponent(params.error)}</AlertDescription>
+        </Alert>
+      ) : null}
       <RegisterCompanyForm />
     </AuthShell>
   );

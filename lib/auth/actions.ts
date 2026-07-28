@@ -7,6 +7,7 @@ import {
   clientLoginPath,
   companyLoginPath,
   dashboardPath,
+  subscribePath,
   type UserRole,
 } from "@/lib/auth/constants";
 import { createCompanyForOwner, ensureCompanyForOwnerFromMetadata } from "@/lib/auth/company";
@@ -209,7 +210,7 @@ export async function signUpCompany(
       await seedIndustryServicesIfEmpty(supabase, companyRow.id, companyRow.industry);
     }
 
-    redirect(dashboardPath);
+    redirect(subscribePath);
   }
 
   redirect(`${companyLoginPath}?registered=1`);

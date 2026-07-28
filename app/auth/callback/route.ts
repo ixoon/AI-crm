@@ -9,6 +9,7 @@ import {
   companyOAuthCompletePath,
   companyRegisterPath,
   dashboardPath,
+  subscribePath,
   type AuthFlow,
   type UserRole,
 } from "@/lib/auth/constants";
@@ -117,7 +118,7 @@ export async function GET(request: Request) {
 
     const { data: company } = await supabase
       .from("companies")
-      .select("id")
+      .select("id, subscription_status")
       .eq("owner_id", user.id)
       .maybeSingle();
 
@@ -125,13 +126,22 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${origin}${companyOAuthCompletePath}`);
     }
 
+    // Unpaid / incomplete subscriptions go to checkout, not the dashboard.
+    if (
+      company.subscription_status === "incomplete" ||
+      company.subscription_status === "inactive" ||
+      flow === "register"
+    ) {
+      return NextResponse.redirect(`${origin}${subscribePath}`);
+    }
+
     return NextResponse.redirect(
-      `${origin}${next.startsWith("/dashboard") ? next : dashboardPath}`,
+      `${origin}${next.startsWith("/dashboard") || next.startsWith("/subscribe") ? next : dashboardPath}`,
     );
   }
 
   if (profile.role === "company_owner") {
-    return NextResponse.redirect(`${origin}${dashboardPath}`);
+    return NextResponse.redirect(`${origin}${subscribePath}`);
   }
 
   return NextResponse.redirect(`${origin}${clientNext}`);
