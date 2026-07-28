@@ -6,6 +6,7 @@ import {
   clientAccountPath,
   clientLoginPath,
   companyLoginPath,
+  companyOAuthCompletePath,
   dashboardPath,
   subscribePath,
 } from "@/lib/auth/constants";
@@ -47,7 +48,7 @@ export async function startOAuthRedirect(
   const fallbackNext =
     role === "company_owner"
       ? flow === "register"
-        ? subscribePath
+        ? companyOAuthCompletePath
         : dashboardPath
       : clientAccountPath;
 

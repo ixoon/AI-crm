@@ -43,6 +43,10 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   const next = safeNextPath(searchParams.get("next"), dashboardPath);
   const clientNext = safeNextPath(searchParams.get("next"), clientAccountPath);
+  const looksLikeRegister =
+    parseFlow(searchParams.get("flow")) === "register" ||
+    next === companyOAuthCompletePath ||
+    next === subscribePath;
 
   if (!code) {
     return NextResponse.redirect(`${origin}${companyLoginPath}?error=missing_code`);
@@ -73,6 +77,7 @@ export async function GET(request: Request) {
   // Query params survive the OAuth round-trip; cookies may not in production.
   const intent = parseIntent(searchParams.get("intent")) ?? intentFromCookie;
   const flow = parseFlow(searchParams.get("flow")) ?? flowFromCookie;
+  const isRegisterFlow = flow === "register" || looksLikeRegister;
 
   const {
     data: { user },
@@ -91,11 +96,17 @@ export async function GET(request: Request) {
     );
   }
 
-  const resolvedIntent = intent ?? (profile.role === "company_owner" ? "company_owner" : "client");
+  const resolvedIntent =
+    intent ??
+    (isRegisterFlow
+      ? "company_owner"
+      : profile.role === "company_owner"
+        ? "company_owner"
+        : "client");
 
   if (resolvedIntent === "company_owner") {
     if (profile.role !== "company_owner") {
-      if (flow === "register") {
+      if (isRegisterFlow) {
         const { error: updateError } = await supabase
           .from("profiles")
           .update({ role: "company_owner" })
@@ -130,7 +141,7 @@ export async function GET(request: Request) {
     if (
       company.subscription_status === "incomplete" ||
       company.subscription_status === "inactive" ||
-      flow === "register"
+      isRegisterFlow
     ) {
       return NextResponse.redirect(`${origin}${subscribePath}`);
     }

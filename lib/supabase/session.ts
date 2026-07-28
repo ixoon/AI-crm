@@ -4,7 +4,9 @@ import {
   clientAccountPath,
   clientLoginPath,
   companyLoginPath,
+  companyOAuthCompletePath,
   dashboardPath,
+  subscribePath,
 } from "@/lib/auth/constants";
 import {
   getOnboardingStep,
@@ -20,6 +22,15 @@ function safeNextPath(next: string | null, fallback: string): string {
     return fallback;
   }
   return next;
+}
+
+function companyOwnerDestination(
+  subscriptionStatus: string | null | undefined,
+): string {
+  if (subscriptionStatus === "incomplete" || subscriptionStatus === "inactive") {
+    return subscribePath;
+  }
+  return dashboardPath;
 }
 
 export async function updateSession(request: NextRequest) {
@@ -123,9 +134,16 @@ export async function updateSession(request: NextRequest) {
     if (!isOnboardingPath(pathname)) {
       const { data: company } = await supabase
         .from("companies")
-        .select("id, phone, address")
+        .select("id, phone, address, subscription_status")
         .eq("owner_id", user.id)
         .maybeSingle();
+
+      if (!company) {
+        const url = request.nextUrl.clone();
+        url.pathname = companyOAuthCompletePath;
+        url.search = "";
+        return NextResponse.redirect(url);
+      }
 
       if (company) {
         const { count: serviceCount } = await supabase
@@ -153,9 +171,30 @@ export async function updateSession(request: NextRequest) {
       .maybeSingle();
 
     if (profile?.role === "company_owner") {
-      const url = request.nextUrl.clone();
-      url.pathname = dashboardPath;
-      return NextResponse.redirect(url);
+      const { data: company } = await supabase
+        .from("companies")
+        .select("id, subscription_status")
+        .eq("owner_id", user.id)
+        .maybeSingle();
+
+      // No company yet — must finish setup (do not bounce to dashboard).
+      if (!company) {
+        if (pathname !== companyOAuthCompletePath) {
+          const url = request.nextUrl.clone();
+          url.pathname = companyOAuthCompletePath;
+          url.search = "";
+          return NextResponse.redirect(url);
+        }
+        return supabaseResponse;
+      }
+
+      // Already set up — keep them off login/register pages.
+      if (pathname !== companyOAuthCompletePath) {
+        const url = request.nextUrl.clone();
+        url.pathname = companyOwnerDestination(company.subscription_status);
+        url.search = "";
+        return NextResponse.redirect(url);
+      }
     }
   }
 
