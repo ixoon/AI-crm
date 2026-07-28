@@ -46,9 +46,12 @@ export async function startOAuthRedirect(
   const fallbackNext =
     role === "company_owner" ? dashboardPath : clientAccountPath;
 
-  const redirectTo = `${origin}/auth/callback?next=${encodeURIComponent(
-    safeNextPath(next ?? null, fallbackNext),
-  )}`;
+  const callbackParams = new URLSearchParams({
+    next: safeNextPath(next ?? null, fallbackNext),
+    intent: role,
+    flow,
+  });
+  const redirectTo = `${origin}/auth/callback?${callbackParams.toString()}`;
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,

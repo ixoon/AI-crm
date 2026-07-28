@@ -23,11 +23,24 @@ function safeNextPath(next: string | null, fallback: string): string {
   return next;
 }
 
+function parseIntent(value: string | null): UserRole | undefined {
+  if (value === "company_owner" || value === "client") {
+    return value;
+  }
+  return undefined;
+}
+
+function parseFlow(value: string | null): AuthFlow | undefined {
+  if (value === "login" || value === "register") {
+    return value;
+  }
+  return undefined;
+}
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const next = safeNextPath(searchParams.get("next"), dashboardPath);
-
   const clientNext = safeNextPath(searchParams.get("next"), clientAccountPath);
 
   if (!code) {
@@ -51,10 +64,14 @@ export async function GET(request: Request) {
   }
 
   const cookieStore = await cookies();
-  const intent = cookieStore.get(AUTH_INTENT_COOKIE)?.value as UserRole | undefined;
-  const flow = cookieStore.get(AUTH_FLOW_COOKIE)?.value as AuthFlow | undefined;
+  const intentFromCookie = cookieStore.get(AUTH_INTENT_COOKIE)?.value as UserRole | undefined;
+  const flowFromCookie = cookieStore.get(AUTH_FLOW_COOKIE)?.value as AuthFlow | undefined;
   cookieStore.delete(AUTH_INTENT_COOKIE);
   cookieStore.delete(AUTH_FLOW_COOKIE);
+
+  // Query params survive the OAuth round-trip; cookies may not in production.
+  const intent = parseIntent(searchParams.get("intent")) ?? intentFromCookie;
+  const flow = parseFlow(searchParams.get("flow")) ?? flowFromCookie;
 
   const {
     data: { user },

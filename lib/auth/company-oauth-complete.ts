@@ -34,8 +34,25 @@ export async function completeCompanyOAuthSignup(
     .eq("id", user.id)
     .single();
 
+  const { data: existingCompany } = await supabase
+    .from("companies")
+    .select("id")
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (existingCompany) {
+    redirect(dashboardPath);
+  }
+
   if (profile?.role !== "company_owner") {
-    return { error: "This session is not a business signup." };
+    const { error: roleError } = await supabase
+      .from("profiles")
+      .update({ role: "company_owner" })
+      .eq("id", user.id);
+
+    if (roleError) {
+      return { error: roleError.message };
+    }
   }
 
   const result = await createCompanyForOwner(

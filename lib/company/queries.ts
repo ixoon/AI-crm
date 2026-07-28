@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { companyLoginPath } from "@/lib/auth/constants";
+import { companyLoginPath, companyOAuthCompletePath } from "@/lib/auth/constants";
 import { createClient } from "@/lib/supabase/server";
 
 import type { Company, Service } from "@/lib/company/types";
@@ -40,7 +40,7 @@ export async function requireCompanyForOwner(): Promise<{
   const company = await getCompanyForOwner(user.id);
 
   if (!company) {
-    redirect(`${companyLoginPath}?error=missing_company`);
+    redirect(companyOAuthCompletePath);
   }
 
   return { userId: user.id, company };

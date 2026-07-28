@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginForm } from "@/components/auth/login-form";
-import { companyRegisterPath } from "@/lib/auth/constants";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { companyOAuthCompletePath, companyRegisterPath } from "@/lib/auth/constants";
 
 const errorMessages: Record<string, string> = {
   company_only: "Only company accounts can access the dashboard.",
@@ -13,6 +14,8 @@ const errorMessages: Record<string, string> = {
   missing_code: "Sign-in was interrupted. Please try again.",
   session_failed: "Could not create a session. Please try again.",
   profile_missing: "Account profile missing. Contact support.",
+  missing_company:
+    "Your business is not set up yet. If you signed up with Google, open Finish business setup below.",
 };
 
 type PageProps = {
@@ -44,6 +47,19 @@ export default async function CompanyLoginPage({ searchParams }: PageProps) {
         </>
       }
     >
+      {params.error === "missing_company" ? (
+        <Alert className="mb-4">
+          <AlertDescription>
+            {errorMessages.missing_company}{" "}
+            <Link
+              href={companyOAuthCompletePath}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Finish business setup
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <LoginForm
         role="company_owner"
         next={params.next}
